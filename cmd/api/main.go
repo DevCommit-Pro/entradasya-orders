@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	orders "entradasya.local/orders"
 	"errors"
 	"log/slog"
 	"net"
@@ -12,6 +11,8 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	orders "entradasya.local/orders"
 )
 
 func main() {
@@ -27,7 +28,7 @@ func main() {
 		logger.Error("initialization_failed")
 		os.Exit(1)
 	}
-	server := &http.Server{Addr: net.JoinHostPort("127.0.0.1", strconv.Itoa(config.Port)), Handler: service.Handler(logger), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 * 1024}
+	server := &http.Server{Addr: net.JoinHostPort("0.0.0.0", strconv.Itoa(config.Port)), Handler: service.Handler(logger), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 * 1024}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	shutdownDone := make(chan struct{})
