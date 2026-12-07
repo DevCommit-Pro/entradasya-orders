@@ -1,0 +1,3 @@
+# Hadolint: se ignoran solo avisos informativos; nunca reglas de secretos/seguridad.
+failure-threshold: warning
+ignored: []

@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+*.md
+*_test.go
+bin/
+dist/
+tmp/
+*.log
+.vscode/
+.idea/
