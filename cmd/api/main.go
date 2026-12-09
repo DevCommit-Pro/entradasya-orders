@@ -16,6 +16,9 @@ import (
 )
 
 func main() {
+	if hasHealthcheckFlag(os.Args[1:]) {
+		os.Exit(runHealthcheck("4003"))
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 	config, err := orders.ConfigFromEnv()
@@ -51,4 +54,40 @@ func main() {
 		logger.Error("server_failed")
 		os.Exit(1)
 	}
+}
+
+func hasHealthcheckFlag(args []string) bool {
+	for _, arg := range args {
+		if arg == "--healthcheck" {
+			return true
+		}
+	}
+	return false
+}
+
+func runHealthcheck(defaultPort string) int {
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = defaultPort
+	}
+	p, err := strconv.Atoi(port)
+	if err != nil || p < 1 || p > 65535 {
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(p)+"/health", nil)
+	if err != nil {
+		return 1
+	}
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 1
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusOK {
+		return 0
+	}
+	return 1
 }
