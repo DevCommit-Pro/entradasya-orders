@@ -10,3 +10,7 @@ tmp/
 *.log
 .vscode/
 .idea/
+*.key
+*.pem
+**/*.key
+**/*.pem
