@@ -6,11 +6,13 @@ on:
   push:
     branches:
       - develop
+      - dev-miguel
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+  packages: write
 
 env:
   IMAGE: entradasya-orders:${{ github.sha }}
@@ -173,18 +175,46 @@ jobs:
           done
           exit $fail
 
-  # Stage 5 - Push al registry: desactivado (no hay registry definido).
-  # Para activarlo: descomentar y usar GHCR/ACR/ECR; solo corre si todos los gates pasan.
-  # push-image:
-  #   needs: scan-image
-  #   if: github.ref == 'refs/heads/develop'
-  #   runs-on: ubuntu-latest
-  #   permissions: { contents: read, packages: write }
-  #   steps:
-  #     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-  #       with: { name: image-tar }
-  #     - run: |
-  #         docker load -i image.tar
-  #         echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-  #         docker tag "$IMAGE" ghcr.io/devcommit-pro/entradasya-orders:${{ github.sha }}
-  #         docker push ghcr.io/devcommit-pro/entradasya-orders:${{ github.sha }}
+  push-image:
+    name: Stage 5 - Push a GHCR, firma y verificación (Cosign)
+    needs: scan-image
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push to GHCR
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/devcommit-pro/entradasya-orders:${{ github.sha }}
+            ghcr.io/devcommit-pro/entradasya-orders:dev-miguel
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign image with Cosign
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: cosign sign --yes --key env://COSIGN_PRIVATE_KEY ghcr.io/devcommit-pro/entradasya-orders@${{ steps.build.outputs.digest }}
+
+      - name: Verify image signature with Cosign
+        run: cosign verify --key cosign.pub ghcr.io/devcommit-pro/entradasya-orders@${{ steps.build.outputs.digest }}
