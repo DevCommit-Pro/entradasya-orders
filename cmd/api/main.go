@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -17,7 +18,7 @@ import (
 
 func main() {
 	if hasHealthcheckFlag(os.Args[1:]) {
-		os.Exit(runHealthcheck("4003"))
+		os.Exit(runHealthcheck(4003))
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
@@ -65,18 +66,19 @@ func hasHealthcheckFlag(args []string) bool {
 	return false
 }
 
-func runHealthcheck(defaultPort string) int {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = defaultPort
-	}
-	p, err := strconv.Atoi(port)
-	if err != nil || p < 1 || p > 65535 {
-		return 1
+func runHealthcheck(defaultPort int) int {
+	port := defaultPort
+	if raw := os.Getenv("PORT"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 || parsed > 65535 {
+			return 1
+		}
+		port = parsed
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(p)+"/health", nil)
+	targetURL := fmt.Sprintf("http://127.0.0.1:%d/health", port)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return 1
 	}

@@ -58,9 +58,14 @@ jobs:
           path: reports/
           if-no-files-found: warn
       - name: Gate
+        env:
+          OUT_GITLEAKS: ${{ steps.gitleaks.outcome }}
+          OUT_SEMGREP: ${{ steps.semgrep.outcome }}
+          OUT_TRIVY_REPO: ${{ steps.trivy_repo.outcome }}
+          OUT_OSV: ${{ steps.osv.outcome }}
         run: |
           fail=0
-          for r in "${{ steps.gitleaks.outcome }}:gitleaks" "${{ steps.semgrep.outcome }}:semgrep" "${{ steps.trivy_repo.outcome }}:trivy-repo" "${{ steps.osv.outcome }}:osv-scanner"; do
+          for r in "$OUT_GITLEAKS:gitleaks" "$OUT_SEMGREP:semgrep" "$OUT_TRIVY_REPO:trivy-repo" "$OUT_OSV:osv-scanner"; do
             [ "${r%%:*}" = "failure" ] && { echo "::error::Falló ${r##*:}"; fail=1; }
           done
           exit $fail
@@ -100,9 +105,13 @@ jobs:
           path: reports/
           if-no-files-found: warn
       - name: Gate
+        env:
+          OUT_HADOLINT: ${{ steps.hadolint.outcome }}
+          OUT_TRIVY_CONFIG: ${{ steps.trivy_config.outcome }}
+          OUT_CHECKOV: ${{ steps.checkov.outcome }}
         run: |
           fail=0
-          for r in "${{ steps.hadolint.outcome }}:hadolint" "${{ steps.trivy_config.outcome }}:trivy-config" "${{ steps.checkov.outcome }}:checkov"; do
+          for r in "$OUT_HADOLINT:hadolint" "$OUT_TRIVY_CONFIG:trivy-config" "$OUT_CHECKOV:checkov"; do
             [ "${r%%:*}" = "failure" ] && { echo "::error::Falló ${r##*:}"; fail=1; }
           done
           exit $fail
@@ -168,9 +177,14 @@ jobs:
           path: reports/
           if-no-files-found: warn
       - name: Gate
+        env:
+          OUT_TRIVY_IMAGE: ${{ steps.trivy_image.outcome }}
+          OUT_SYFT: ${{ steps.syft.outcome }}
+          OUT_GRYPE: ${{ steps.grype.outcome }}
+          OUT_DOCKLE: ${{ steps.dockle.outcome }}
         run: |
           fail=0
-          for r in "${{ steps.trivy_image.outcome }}:trivy-image" "${{ steps.syft.outcome }}:syft" "${{ steps.grype.outcome }}:grype" "${{ steps.dockle.outcome }}:dockle"; do
+          for r in "$OUT_TRIVY_IMAGE:trivy-image" "$OUT_SYFT:syft" "$OUT_GRYPE:grype" "$OUT_DOCKLE:dockle"; do
             [ "${r%%:*}" = "failure" ] && { echo "::error::Falló ${r##*:}"; fail=1; }
           done
           exit $fail
@@ -214,7 +228,10 @@ jobs:
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
-        run: cosign sign --yes --key env://COSIGN_PRIVATE_KEY ghcr.io/devcommit-pro/entradasya-orders@${{ steps.build.outputs.digest }}
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes --key env://COSIGN_PRIVATE_KEY "ghcr.io/devcommit-pro/entradasya-orders@$IMAGE_DIGEST"
 
       - name: Verify image signature with Cosign
-        run: cosign verify --key cosign.pub ghcr.io/devcommit-pro/entradasya-orders@${{ steps.build.outputs.digest }}
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign verify --key cosign.pub "ghcr.io/devcommit-pro/entradasya-orders@$IMAGE_DIGEST"
